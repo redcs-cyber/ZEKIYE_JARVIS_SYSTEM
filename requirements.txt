@@ -1,0 +1,40 @@
+# ── Core API ──────────────────────────────────
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+pydantic>=2.0.0
+
+# ── HTTP Client ───────────────────────────────
+httpx>=0.27.0
+
+# ── Sistem Bilgisi ────────────────────────────
+psutil>=5.9.0
+
+# ── TTS ───────────────────────────────────────
+pyttsx3>=2.90
+
+# ── STT (SpeechRecognition - online fallback) ─
+SpeechRecognition>=3.10.0
+
+# ── HuggingFace Transformers (DeepWiki entegrasyonu) ──────────
+# Pipeline API: text-generation, summarization, qa, translation,
+#               zero-shot-classification, sentiment, whisper ASR
+transformers>=4.40.0
+# PyTorch (CPU) — GPU için: pip install torch --index-url https://download.pytorch.org/whl/cu121
+torch>=2.2.0
+# Hızlandırıcılar
+accelerate>=0.29.0
+sentencepiece>=0.1.99        # Çok dilli tokenizer desteği
+sacremoses>=0.1.1            # Helsinki çeviri modelleri için
+
+# ── Opsiyonel HF eklentiler ───────────────────
+# peft>=0.10.0               # LoRA fine-tuning
+# bitsandbytes>=0.43.0       # 4/8-bit quantization (GPU)
+# optimum>=1.19.0            # ONNX export
+
+# ── Vosk (offline STT, opsiyonel) ─────────────
+# vosk>=0.3.45
+# sounddevice>=0.4.6
+
+# ── Yardımcı ──────────────────────────────────
+python-dotenv>=1.0.0
+aiofiles>=23.0.0
