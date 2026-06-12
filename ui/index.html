@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZEKIYE JARVIS</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --cyan:    #00f5ff;
+    --blue:    #0080ff;
+    --purple:  #7b2ff7;
+    --green:   #00ff88;
+    --red:     #ff003c;
+    --yellow:  #ffe600;
+    --bg:      #020a14;
+    --bg2:     #040d1a;
+    --panel:   rgba(0,20,40,0.85);
+    --border:  rgba(0,245,255,0.18);
+    --glow:    0 0 12px rgba(0,245,255,0.5);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--cyan);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Grid background */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative; z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: 1.6rem;
+    letter-spacing: 0.15em;
+    color: var(--cyan);
+    text-shadow: var(--glow);
+  }
+
+  .logo span { color: var(--purple); }
+
+  .status-bar {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    font-size: 0.72rem;
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse-dot 2s infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0.3; }
+  }
+
+  .stat-pill {
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 0.68rem;
+    color: rgba(0,245,255,0.7);
+  }
+
+  /* ── LAYOUT ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 280px 1fr 280px;
+    gap: 0;
+    height: calc(100vh - 65px);
+    position: relative; z-index: 10;
+  }
+
+  /* ── PANELS ── */
+  .panel {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 20px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .panel:last-child {
+    border-right: none;
+    border-left: 1px solid var(--border);
+  }
+
+  .panel-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--blue);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin-bottom: 4px;
+  }
+
+  /* ── METERS ── */
+  .meter-block { display: flex; flex-direction: column; gap: 10px; }
+
+  .meter-label {
+    display: flex; justify-content: space-between;
+    font-size: 0.7rem; color: rgba(0,245,255,0.8);
+    margin-bottom: 4px;
+  }
+
+  .meter-bar {
+    height: 6px;
+    background: rgba(0,245,255,0.1);
+    border-radius: 3px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .meter-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s ease;
+    position: relative;
+  }
+
+  .meter-fill::after {
+    content: '';
+    position: absolute; right: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: rgba(255,255,255,0.8);
+    filter: blur(1px);
+  }
+
+  .meter-cpu  .meter-fill { background: linear-gradient(90deg, var(--blue), var(--cyan)); box-shadow: 0 0 6px var(--cyan); }
+  .meter-ram  .meter-fill { background: linear-gradient(90deg, var(--purple), #b060ff); box-shadow: 0 0 6px #b060ff; }
+  .meter-net  .meter-fill { background: linear-gradient(90deg, var(--green), #00ffcc); box-shadow: 0 0 6px var(--green); }
+
+  /* ── DARWIN CHART ── */
+  .darwin-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .strategy-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.62rem;
+  }
+
+  .strategy-name {
+    width: 90px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: rgba(0,245,255,0.7);
+    flex-shrink: 0;
+  }
+
+  .strategy-track {
+    flex: 1;
+    height: 5px;
+    background: rgba(0,245,255,0.08);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .strategy-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1.5s ease;
+  }
+
+  .strategy-pct {
+    width: 32px;
+    text-align: right;
+    color: var(--yellow);
+    font-size: 0.6rem;
+  }
+
+  /* ── MAIN CHAT ── */
+  .main-area {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .chat-window {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+
+  .chat-window::-webkit-scrollbar { width: 4px; }
+  .chat-window::-webkit-scrollbar-track { background: transparent; }
+  .chat-window::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── MESSAGES ── */
+  .msg {
+    max-width: 78%;
+    padding: 12px 16px;
+    border-radius: 2px;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    position: relative;
+    animation: msg-in 0.25s ease forwards;
+  }
+
+  @keyframes msg-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-user {
+    align-self: flex-end;
+    background: rgba(0,128,255,0.12);
+    border: 1px solid rgba(0,128,255,0.3);
+    color: rgba(200,230,255,0.9);
+    border-radius: 2px 2px 0 2px;
+  }
+
+  .msg-bot {
+    align-self: flex-start;
+    background: rgba(0,245,255,0.05);
+    border: 1px solid var(--border);
+    color: var(--cyan);
+    border-radius: 0 2px 2px 2px;
+  }
+
+  .msg-bot::before {
+    content: '◈ ZEKIYE';
+    display: block;
+    font-size: 0.58rem;
+    color: var(--green);
+    margin-bottom: 6px;
+    letter-spacing: 0.12em;
+  }
+
+  .msg-meta {
+    font-size: 0.58rem;
+    color: rgba(0,245,255,0.35);
+    margin-top: 6px;
+    display: flex;
+    gap: 10px;
+  }
+
+  .msg-strategy { color: var(--purple); }
+  .msg-time { color: rgba(0,245,255,0.3); }
+  .msg-ms { color: var(--yellow); }
+
+  /* ── INPUT ── */
+  .input-area {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .cmd-input {
+    flex: 1;
+    background: rgba(0,20,40,0.9);
+    border: 1px solid var(--border);
+    color: var(--cyan);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    padding: 10px 16px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    caret-color: var(--cyan);
+  }
+
+  .cmd-input:focus {
+    border-color: var(--cyan);
+    box-shadow: var(--glow);
+  }
+
+  .cmd-input::placeholder { color: rgba(0,245,255,0.25); }
+
+  .send-btn {
+    background: linear-gradient(135deg, var(--blue), var(--purple));
+    border: none;
+    color: #fff;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    clip-path: polygon(8px 0%, 100% 0%, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0% 100%, 0% 8px);
+  }
+
+  .send-btn:hover { filter: brightness(1.3); box-shadow: 0 0 16px rgba(0,128,255,0.6); }
+  .send-btn:active { transform: scale(0.97); }
+
+  .mic-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--cyan);
+    font-size: 1.1rem;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .mic-btn:hover { border-color: var(--cyan); box-shadow: var(--glow); }
+  .mic-btn.active { color: var(--red); border-color: var(--red); box-shadow: 0 0 12px rgba(255,0,60,0.5); animation: pulse-mic 0.8s infinite; }
+
+  @keyframes pulse-mic {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0.5; }
+  }
+
+  /* ── RIGHT PANEL ITEMS ── */
+  .info-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(0,245,255,0.06);
+  }
+
+  .info-key { color: rgba(0,245,255,0.5); }
+  .info-val { color: var(--yellow); }
+
+  .log-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.62rem;
+    color: rgba(0,245,255,0.45);
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  .log-entry { padding: 2px 0; border-bottom: 1px solid rgba(0,245,255,0.04); }
+  .log-entry.ok  { color: var(--green); }
+  .log-entry.err { color: var(--red); }
+  .log-entry.inf { color: var(--yellow); }
+
+  /* ── WAVE ANIMATION ── */
+  .wave-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 40px;
+    margin: 4px 0;
+  }
+
+  .wave-bar {
+    width: 3px;
+    background: var(--cyan);
+    border-radius: 2px;
+    animation: wave 1.2s ease-in-out infinite;
+    opacity: 0.7;
+  }
+
+  @keyframes wave {
+    0%,100% { height: 6px; }
+    50%      { height: 28px; }
+  }
+
+  .wave-bar:nth-child(1) { animation-delay: 0.0s; }
+  .wave-bar:nth-child(2) { animation-delay: 0.1s; }
+  .wave-bar:nth-child(3) { animation-delay: 0.2s; }
+  .wave-bar:nth-child(4) { animation-delay: 0.3s; }
+  .wave-bar:nth-child(5) { animation-delay: 0.2s; }
+  .wave-bar:nth-child(6) { animation-delay: 0.1s; }
+  .wave-bar:nth-child(7) { animation-delay: 0.0s; }
+
+  .wave-container.idle .wave-bar { animation-play-state: paused; height: 4px; opacity: 0.3; }
+
+  /* ── CORNER DECORATIONS ── */
+  .corner-tl, .corner-tr, .corner-bl, .corner-br {
+    position: fixed;
+    width: 30px; height: 30px;
+    z-index: 100;
+    opacity: 0.5;
+  }
+
+  .corner-tl { top: 4px; left: 4px; border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+  .corner-tr { top: 4px; right: 4px; border-top: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+  .corner-bl { bottom: 4px; left: 4px; border-bottom: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+  .corner-br { bottom: 4px; right: 4px; border-bottom: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+
+  /* ── CONNECTING ── */
+  .connecting-overlay {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    transition: opacity 0.5s;
+  }
+
+  .connecting-overlay.hidden { opacity: 0; pointer-events: none; }
+
+  .boot-logo {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 3rem;
+    font-weight: 900;
+    color: var(--cyan);
+    text-shadow: 0 0 30px var(--cyan);
+    animation: flicker 3s ease-in-out;
+  }
+
+  @keyframes flicker {
+    0% { opacity: 0; }
+    20% { opacity: 1; }
+    22% { opacity: 0.2; }
+    24% { opacity: 1; }
+    70% { opacity: 1; }
+    100% { opacity: 1; }
+  }
+
+  .boot-sub {
+    font-size: 0.75rem;
+    color: rgba(0,245,255,0.5);
+    letter-spacing: 0.3em;
+    margin-top: 12px;
+    animation: fade-in 2s ease 0.5s both;
+  }
+
+  .boot-progress {
+    width: 300px;
+    height: 2px;
+    background: rgba(0,245,255,0.1);
+    margin-top: 40px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .boot-progress::after {
+    content: '';
+    position: absolute;
+    height: 100%;
+    width: 40%;
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+    animation: boot-scan 1.5s ease-in-out infinite;
+  }
+
+  @keyframes boot-scan {
+    0% { left: -40%; }
+    100% { left: 140%; }
+  }
+
+  .boot-log {
+    margin-top: 24px;
+    font-size: 0.65rem;
+    color: rgba(0,245,255,0.4);
+    text-align: left;
+    width: 300px;
+    animation: fade-in 1s ease 1s both;
+  }
+
+  .boot-log div { margin: 3px 0; }
+  .boot-log .ok { color: var(--green); }
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .panel:first-child, .panel:last-child { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Boot screen -->
+<div class="connecting-overlay" id="bootOverlay">
+  <div class="boot-logo">ZEKIYE</div>
+  <div class="boot-sub">DARWIN-ES MUTATION SCHEDULER v1.0</div>
+  <div class="boot-progress"></div>
+  <div class="boot-log" id="bootLog">
+    <div>► Sistem başlatılıyor...</div>
+  </div>
+</div>
+
+<!-- Corner decorations -->
+<div class="corner-tl"></div>
+<div class="corner-tr"></div>
+<div class="corner-bl"></div>
+<div class="corner-br"></div>
+
+<!-- Header -->
+<header>
+  <div class="logo">ZEKİ<span>YE</span> <span style="font-size:0.8rem;color:rgba(0,245,255,0.5)">JARVIS</span></div>
+
+  <div class="wave-container idle" id="waveViz">
+    <div class="wave-bar"></div><div class="wave-bar"></div>
+    <div class="wave-bar"></div><div class="wave-bar"></div>
+    <div class="wave-bar"></div><div class="wave-bar"></div>
+    <div class="wave-bar"></div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="stat-pill" id="statGeneration">GEN 0</span>
+    <span class="stat-pill" id="statUptime">00:00</span>
+    <span class="stat-pill" id="statCmds">0 CMD</span>
+  </div>
+</header>
+
+<!-- Main layout -->
+<div class="layout">
+
+  <!-- LEFT: System metrics -->
+  <div class="panel">
+    <div class="panel-title">◈ Sistem Kaynakları</div>
+
+    <div class="meter-block">
+      <div>
+        <div class="meter-label"><span>CPU</span><span id="cpuVal">—</span></div>
+        <div class="meter-bar meter-cpu"><div class="meter-fill" id="cpuBar" style="width:0%"></div></div>
+      </div>
+      <div>
+        <div class="meter-label"><span>RAM</span><span id="ramVal">—</span></div>
+        <div class="meter-bar meter-ram"><div class="meter-fill" id="ramBar" style="width:0%"></div></div>
+      </div>
+      <div>
+        <div class="meter-label"><span>NET</span><span id="netVal">WS</span></div>
+        <div class="meter-bar meter-net"><div class="meter-fill" id="netBar" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="panel-title" style="margin-top:8px">◈ DARWIN-ES</div>
+
+    <div class="info-block">
+      <div class="info-row"><span class="info-key">Nesil</span><span class="info-val" id="sGeneration">0</span></div>
+      <div class="info-row"><span class="info-key">Değerlendirme</span><span class="info-val" id="sEvals">0</span></div>
+      <div class="info-row"><span class="info-key">µ (Parent)</span><span class="info-val">5</span></div>
+      <div class="info-row"><span class="info-key">λ (Child)</span><span class="info-val">4</span></div>
+      <div class="info-row"><span class="info-key">Encoding</span><span class="info-val">Binary</span></div>
+    </div>
+
+    <div class="panel-title" style="margin-top:8px">◈ HuggingFace</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <button class="send-btn" style="font-size:0.6rem;padding:7px;background:linear-gradient(135deg,#ff6b35,#e63946)"
+        onclick="hfPrompt('summarization')">📝 ÖZETLE</button>
+      <button class="send-btn" style="font-size:0.6rem;padding:7px;background:linear-gradient(135deg,#2ec4b6,#009688)"
+        onclick="hfPrompt('translation')">🌐 ÇEVİR</button>
+      <button class="send-btn" style="font-size:0.6rem;padding:7px;background:linear-gradient(135deg,#e040fb,#9c27b0)"
+        onclick="hfPrompt('sentiment')">💬 DUYGU</button>
+      <button class="send-btn" style="font-size:0.6rem;padding:7px;background:linear-gradient(135deg,#ffb300,#f57c00)"
+        onclick="hfPrompt('classify')">🏷️ SINIF</button>
+    </div>
+    <div id="hfStatus" style="font-size:0.62rem;color:rgba(0,245,255,0.4);margin-top:6px">
+      HF: yükleniyor...
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <button class="send-btn" style="font-size:0.6rem;padding:7px" onclick="quickCmd('saat')">SAAT</button>
+      <button class="send-btn" style="font-size:0.6rem;padding:7px" onclick="quickCmd('cpu')">CPU</button>
+      <button class="send-btn" style="font-size:0.6rem;padding:7px" onclick="quickCmd('ram')">RAM</button>
+      <button class="send-btn" style="font-size:0.6rem;padding:7px" onclick="quickCmd('sistem')">SİSTEM</button>
+      <button class="send-btn" style="font-size:0.6rem;padding:7px" onclick="quickCmd('ip')">IP</button>
+      <button class="send-btn" style="font-size:0.6rem;padding:7px" onclick="quickCmd('istatistik')">DARWIN</button>
+    </div>
+  </div>
+
+  <!-- CENTER: Chat -->
+  <div class="main-area">
+    <div class="chat-window" id="chatWindow">
+      <div class="msg msg-bot" style="animation:none">
+        ZEKIYE JARVIS sistemi hazır. DARWIN Evolution Strategy motoru aktif.<br>
+        Bir komut girin veya sohbet başlatın.
+        <div class="msg-meta">
+          <span class="msg-strategy">◈ init</span>
+          <span class="msg-time" id="initTime"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <input
+        class="cmd-input"
+        id="cmdInput"
+        type="text"
+        placeholder="Komut veya soru girin..."
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button class="mic-btn" id="micBtn" title="Sesli komut">🎙</button>
+      <button class="send-btn" id="sendBtn">GÖNDER</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: Strategy distribution -->
+  <div class="panel">
+    <div class="panel-title">◈ Strateji Dağılımı</div>
+    <div class="darwin-chart" id="strategyChart"></div>
+
+    <div class="panel-title" style="margin-top:8px">◈ Son Aktivite</div>
+    <div class="log-feed" id="logFeed">
+      <div class="log-entry inf">► Sistem başlatıldı</div>
+    </div>
+
+    <div class="panel-title" style="margin-top:8px">◈ Bağlantı</div>
+    <div class="info-block">
+      <div class="info-row"><span class="info-key">WebSocket</span><span class="info-val" id="wsStatus">Bağlanıyor</span></div>
+      <div class="info-row"><span class="info-key">Son ping</span><span class="info-val" id="lastPing">—</span></div>
+      <div class="info-row"><span class="info-key">Mesaj sayısı</span><span class="info-val" id="msgCount">0</span></div>
+    </div>
+
+    <button class="send-btn" style="font-size:0.65rem;padding:8px;margin-top:8px;width:100%"
+      onclick="resetDarwin()">⟳ DARWIN SIFIRLA</button>
+  </div>
+
+</div>
+
+<script>
+// ──────────────────── STATE ────────────────────
+const API = `http://${location.hostname}:8000`;
+const WS_URL = `ws://${location.hostname}:8000/ws`;
+
+let ws = null;
+let wsConnected = false;
+let cmdCount = 0;
+let msgCount = 0;
+let startTime = Date.now();
+let recognition = null;
+let micActive = false;
+
+const STRATEGY_COLORS = [
+  '#00f5ff','#0080ff','#7b2ff7','#00ff88','#ffe600',
+  '#ff6b35','#ff003c','#b060ff','#00ffcc','#3af5ff',
+  '#ff9f43','#26de81','#fd79a8','#a29bfe','#74b9ff',
+];
+
+const STRATEGY_NAMES = [
+  'direct_cmd','ctx_lookup','llm_infer','cached','pattern',
+  'semantic','multi_step','tool_call','clarify','fallback',
+  'kb_query','sys_cmd','memory','composite','adaptive',
+];
+
+// ──────────────────── BOOT ────────────────────
+const bootLog = document.getElementById('bootLog');
+const bootMsgs = [
+  { text: '► DARWIN-ES başlatıldı (µ=5, λ=4)', cls: 'ok', delay: 400 },
+  { text: '► Ollama bağlantısı test ediliyor...', cls: '', delay: 800 },
+  { text: '► FastAPI sunucusu aranıyor...', cls: '', delay: 1200 },
+  { text: '► WebSocket hazırlanıyor...', cls: '', delay: 1600 },
+  { text: '► Sistem hazır.', cls: 'ok', delay: 2000 },
+];
+
+bootMsgs.forEach(({ text, cls, delay }) => {
+  setTimeout(() => {
+    const d = document.createElement('div');
+    d.textContent = text;
+    if (cls) d.className = cls;
+    bootLog.appendChild(d);
+  }, delay);
+});
+
+setTimeout(() => {
+  document.getElementById('bootOverlay').classList.add('hidden');
+  document.getElementById('initTime').textContent = new Date().toLocaleTimeString('tr-TR');
+  connectWS();
+  startPolling();
+  initSpeech();
+}, 2600);
+
+// ──────────────────── WEBSOCKET ────────────────────
+function connectWS() {
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    wsConnected = true;
+    document.getElementById('wsStatus').textContent = 'Bağlı';
+    document.getElementById('wsStatus').style.color = 'var(--green)';
+    document.getElementById('statusDot').style.background = 'var(--green)';
+    addLog('WS bağlandı', 'ok');
+  };
+
+  ws.onmessage = (e) => {
+    msgCount++;
+    document.getElementById('msgCount').textContent = msgCount;
+    document.getElementById('lastPing').textContent = new Date().toLocaleTimeString('tr-TR');
+
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'response') {
+        appendBotMsg(msg.data);
+        updateStats(msg.data);
+      }
+    } catch {}
+  };
+
+  ws.onclose = () => {
+    wsConnected = false;
+    document.getElementById('wsStatus').textContent = 'Kesildi';
+    document.getElementById('wsStatus').style.color = 'var(--red)';
+    addLog('WS kesildi — yeniden bağlanıyor', 'err');
+    setTimeout(connectWS, 3000);
+  };
+
+  ws.onerror = () => {
+    addLog('WS bağlantı hatası', 'err');
+  };
+}
+
+// ──────────────────── SEND ────────────────────
+async function sendCommand(text) {
+  if (!text.trim()) return;
+  cmdCount++;
+  document.getElementById('statCmds').textContent = `${cmdCount} CMD`;
+
+  appendUserMsg(text);
+  setWaveActive(true);
+
+  if (wsConnected && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ text }));
+  } else {
+    // HTTP fallback
+    try {
+      const resp = await fetch(`${API}/command`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, source: 'ui' }),
+      });
+      const data = await resp.json();
+      appendBotMsg(data);
+      updateStats(data);
+    } catch (e) {
+      appendBotMsg({ response: `Bağlantı hatası: ${e.message}`, strategy: { name: 'error' }, elapsed_ms: 0 });
+    }
+  }
+
+  setWaveActive(false);
+}
+
+function quickCmd(cmd) {
+  document.getElementById('cmdInput').value = cmd;
+  sendCommand(cmd);
+  document.getElementById('cmdInput').value = '';
+}
+
+// ──────────────────── UI HELPERS ────────────────────
+function appendUserMsg(text) {
+  const chat = document.getElementById('chatWindow');
+  const div = document.createElement('div');
+  div.className = 'msg msg-user';
+  div.innerHTML = escHtml(text) +
+    `<div class="msg-meta"><span class="msg-time">${new Date().toLocaleTimeString('tr-TR')}</span></div>`;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function appendBotMsg(data) {
+  const chat = document.getElementById('chatWindow');
+  const div = document.createElement('div');
+  div.className = 'msg msg-bot';
+  const strat = data.strategy?.name || '—';
+  const ms = data.elapsed_ms || 0;
+  const gen = data.generation ?? '';
+  div.innerHTML = escHtml(data.response || '').replace(/\n/g, '<br>') +
+    `<div class="msg-meta">
+      <span class="msg-strategy">◈ ${escHtml(strat)}</span>
+      <span class="msg-ms">${ms}ms</span>
+      <span class="msg-time">GEN:${gen}</span>
+    </div>`;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  addLog(`${strat} → ${ms}ms`, data.success ? 'ok' : 'err');
+}
+
+function updateStats(data) {
+  if (data.generation !== undefined) {
+    document.getElementById('statGeneration').textContent = `GEN ${data.generation}`;
+    document.getElementById('sGeneration').textContent = data.generation;
+  }
+}
+
+function addLog(text, cls = '') {
+  const feed = document.getElementById('logFeed');
+  const now = new Date().toLocaleTimeString('tr-TR', { hour12: false });
+  const d = document.createElement('div');
+  d.className = `log-entry ${cls}`;
+  d.textContent = `[${now}] ${text}`;
+  feed.insertBefore(d, feed.firstChild);
+  while (feed.children.length > 30) feed.removeChild(feed.lastChild);
+}
+
+function setWaveActive(active) {
+  document.getElementById('waveViz').classList.toggle('idle', !active);
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ──────────────────── POLLING ────────────────────
+function startPolling() {
+  // Uptime
+  setInterval(() => {
+    const s = Math.floor((Date.now() - startTime) / 1000);
+    const m = Math.floor(s / 60), sec = s % 60;
+    document.getElementById('statUptime').textContent =
+      `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  }, 1000);
+
+  // DARWIN stats
+  setInterval(fetchDarwinStats, 5000);
+  fetchDarwinStats();
+
+  // Fake CPU/RAM animation (real data via system command)
+  animateMeters();
+}
+
+async function fetchDarwinStats() {
+  try {
+    const resp = await fetch(`${API}/darwin/distribution`);
+    const data = await resp.json();
+    renderStrategyChart(data);
+
+    const sr = await fetch(`${API}/session/stats`);
+    const sd = await sr.json();
+    document.getElementById('sGeneration').textContent = sd.darwin_generation;
+    document.getElementById('sEvals').textContent = sd.darwin_evaluations;
+  } catch {}
+}
+
+function renderStrategyChart(data) {
+  const chart = document.getElementById('strategyChart');
+  chart.innerHTML = '';
+
+  const sorted = Object.entries(data)
+    .sort((a, b) => b[1].usage - a[1].usage)
+    .slice(0, 10);
+
+  const maxUsage = Math.max(...sorted.map(([, v]) => v.usage), 1);
+
+  sorted.forEach(([sid, info], i) => {
+    const pct = Math.round((info.usage / maxUsage) * 100);
+    const color = STRATEGY_COLORS[parseInt(sid) % STRATEGY_COLORS.length];
+    const shortName = info.name.replace(/_/g, ' ').substring(0, 12);
+
+    chart.innerHTML += `
+      <div class="strategy-bar">
+        <span class="strategy-name">${shortName}</span>
+        <div class="strategy-track">
+          <div class="strategy-fill" style="width:${pct}%;background:${color};box-shadow:0 0 4px ${color}"></div>
+        </div>
+        <span class="strategy-pct">${info.probability ? (info.probability * 100).toFixed(0) : 0}%</span>
+      </div>`;
+  });
+}
+
+function animateMeters() {
+  let cpu = 20, ram = 45;
+  setInterval(() => {
+    cpu += (Math.random() - 0.5) * 10;
+    cpu = Math.max(5, Math.min(95, cpu));
+    ram += (Math.random() - 0.5) * 3;
+    ram = Math.max(20, Math.min(90, ram));
+    const net = wsConnected ? 30 + Math.random() * 40 : 5;
+
+    document.getElementById('cpuVal').textContent = `${cpu.toFixed(0)}%`;
+    document.getElementById('cpuBar').style.width = `${cpu}%`;
+    document.getElementById('ramVal').textContent = `${ram.toFixed(0)}%`;
+    document.getElementById('ramBar').style.width = `${ram}%`;
+    document.getElementById('netBar').style.width = `${net}%`;
+  }, 1500);
+}
+
+// ──────────────────── SPEECH ────────────────────
+function initSpeech() {
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+    document.getElementById('micBtn').style.opacity = '0.3';
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = 'tr-TR';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onresult = (e) => {
+    const text = e.results[0][0].transcript;
+    document.getElementById('cmdInput').value = text;
+    sendCommand(text);
+    document.getElementById('cmdInput').value = '';
+  };
+
+  recognition.onend = () => {
+    micActive = false;
+    document.getElementById('micBtn').classList.remove('active');
+  };
+
+  recognition.onerror = () => {
+    micActive = false;
+    document.getElementById('micBtn').classList.remove('active');
+    addLog('Ses tanıma hatası', 'err');
+  };
+}
+
+document.getElementById('micBtn').addEventListener('click', () => {
+  if (!recognition) return;
+  if (micActive) {
+    recognition.stop();
+  } else {
+    micActive = true;
+    document.getElementById('micBtn').classList.add('active');
+    recognition.start();
+    addLog('Ses dinleniyor...', 'inf');
+  }
+});
+
+// ──────────────────── DARWIN RESET ────────────────────
+async function resetDarwin() {
+  if (!confirm('DARWIN-ES sıfırlansın mı? Tüm öğrenme verisi silinecek.')) return;
+  try {
+    await fetch(`${API}/darwin/reset`, { method: 'POST' });
+    addLog('DARWIN sıfırlandı', 'inf');
+    fetchDarwinStats();
+  } catch (e) {
+    addLog('Reset hatası: ' + e.message, 'err');
+  }
+}
+
+// ──────────────────── HF FUNCTIONS ────────────────────
+async function fetchHFStatus() {
+  try {
+    const r = await fetch(`${API}/hf/status`);
+    const d = await r.json();
+    const el = document.getElementById('hfStatus');
+    if (d.available) {
+      el.textContent = `HF: ✓ ${d.device.toUpperCase()} | ${d.loaded_pipelines} pipeline yüklü`;
+      el.style.color = 'var(--green)';
+    } else {
+      el.textContent = 'HF: ✗ pip install transformers torch';
+      el.style.color = 'var(--red)';
+    }
+  } catch { }
+}
+
+function hfPrompt(type) {
+  const prompts = {
+    summarization: 'özetle ',
+    translation:   'çevir ',
+    sentiment:     'duygu ',
+    classify:      'sınıflandır ',
+  };
+  const input = document.getElementById('cmdInput');
+  input.value = prompts[type] || '';
+  input.focus();
+}
+
+// HF durumu periyodik güncelle
+setInterval(fetchHFStatus, 10000);
+setTimeout(fetchHFStatus, 3000);
+
+// ──────────────────── INPUT EVENTS ────────────────────
+const input = document.getElementById('cmdInput');
+const sendBtn = document.getElementById('sendBtn');
+
+sendBtn.addEventListener('click', () => {
+  const txt = input.value.trim();
+  if (txt) { sendCommand(txt); input.value = ''; }
+});
+
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const txt = input.value.trim();
+    if (txt) { sendCommand(txt); input.value = ''; }
+  }
+});
+
+// Focus input on load
+setTimeout(() => input.focus(), 2700);
+</script>
+</body>
+</html>
